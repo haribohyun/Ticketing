@@ -77,10 +77,11 @@ const Features: React.FC = () => {
     return () => { clearInterval(playlistInterval); };
   }, []);
 
-  // Auto-scroll logic (Focus removed to prevent keyboard bouncing)
+  // Auto-scroll logic (Focus restored for user convenience)
   useEffect(() => {
     if (reserveStage === 'form') {
         // Scroll the card to the top of the viewport for better visibility
+        // This ensures the input area is visible even when keyboard opens
         if (window.innerWidth < 768) {
             const card = document.getElementById('reserve-card');
             if (card) {
@@ -88,7 +89,18 @@ const Features: React.FC = () => {
             }
         }
 
-        if (formStep === 2) {
+        if (formStep === 0) {
+            // Restore Name Focus with preventScroll: true
+            // This prevents the browser from aggressively scrolling again and causing "bouncing"
+            setTimeout(() => {
+                nameInputRef.current?.focus({ preventScroll: true });
+            }, 600); // 600ms delay to ensure transition completes
+        } else if (formStep === 1) {
+            // Restore Phone Focus with preventScroll: true
+            setTimeout(() => {
+                phoneInputRef.current?.focus({ preventScroll: true });
+            }, 600);
+        } else if (formStep === 2) {
              // Initialize Referral if empty
              const currentReferral = formData.referral || MEMBERS[0];
              if (!formData.referral) {
@@ -104,7 +116,6 @@ const Features: React.FC = () => {
                  }
              }, 100);
         }
-        // Removed explicit .focus() calls to prevent automatic keyboard trigger
     }
   }, [formStep, reserveStage]);
 
