@@ -497,9 +497,9 @@ const Features: React.FC = () => {
                          {formStep === 1 && (
                             <div className="mt-8 w-full bg-[#FFFEFA]/95 pt-4">
                                 <button 
-                                    disabled={!isFormValid || isSubmitting} 
+                                    disabled={!(isNameValid && isPhoneValid) || isSubmitting} 
                                     onClick={() => setFormStep(2)} 
-                                    className={`w-full py-4 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg ${isFormValid && !isSubmitting ? 'bg-stone-900 text-[#F7F5F0] hover:bg-stone-800 active:scale-[0.98]' : 'bg-stone-200 text-stone-400 cursor-not-allowed'}`}
+                                    className={`w-full py-4 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg ${(isNameValid && isPhoneValid) && !isSubmitting ? 'bg-stone-900 text-[#F7F5F0] hover:bg-stone-800 active:scale-[0.98]' : 'bg-stone-200 text-stone-400 cursor-not-allowed'}`}
                                 >
                                 다음단계
                                 </button>
