@@ -56,8 +56,8 @@ const Features: React.FC = () => {
     '최영훈', '한지성', '지인 없음/기타'
   ];
   
-  // Create looped members for infinite scroll effect (3 sets: Prev, Current, Next)
-  const LOOP_MEMBERS = [...MEMBERS, ...MEMBERS, ...MEMBERS];
+  // Create looped members for infinite scroll effect (5 sets to minimize jump glitches and provide smoother scroll)
+  const LOOP_MEMBERS = [...MEMBERS, ...MEMBERS, ...MEMBERS, ...MEMBERS, ...MEMBERS];
 
   // Validation Logic
   const isNameValid = /^[가-힣]+$/.test(formData.name);
@@ -77,66 +77,59 @@ const Features: React.FC = () => {
     return () => { clearInterval(playlistInterval); };
   }, []);
 
-  // Auto-scroll and Focus effect for Progressive Form
+  // Auto-scroll logic (Focus removed to prevent keyboard bouncing)
   useEffect(() => {
     if (reserveStage === 'form') {
-        // Mobile Layout Stability Fix:
-        // Scroll the card to the top of the viewport before focusing input.
-        // This prevents the browser from jumping/scrolling aggressively when the keyboard opens.
+        // Scroll the card to the top of the viewport for better visibility
         if (window.innerWidth < 768) {
             const card = document.getElementById('reserve-card');
             if (card) {
-                // Smooth scroll to top
                 card.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         }
 
-        if (formStep === 0) {
-            // Delay focus slightly to ensure the scroll adjustment has started/finished
-            // and the transition animation is visible.
-            setTimeout(() => {
-                nameInputRef.current?.focus({ preventScroll: true }); // Use preventScroll as we handled it manually
-            }, 600);
-        } else if (formStep === 1) {
-            setTimeout(() => {
-                phoneInputRef.current?.focus();
-            }, 300);
-        } else if (formStep === 2) {
+        if (formStep === 2) {
              // Initialize Referral if empty
              const currentReferral = formData.referral || MEMBERS[0];
              if (!formData.referral) {
                  handleInputChange('referral', currentReferral);
              }
-             // Ensure wheel is scrolled to middle set (Set 2)
+             // Ensure wheel is scrolled to middle set (Set 2 of 5, which is index 2)
              setTimeout(() => {
                  if (wheelRef.current) {
                      const idx = MEMBERS.indexOf(currentReferral);
-                     const targetIndex = idx + MEMBERS.length; // Start in the middle set
+                     const targetIndex = idx + (MEMBERS.length * 2); // Start in the middle set (Set 2)
                      wheelRef.current.scrollTo({ top: targetIndex * 50, behavior: 'instant' });
                      setWheelIndex(idx);
                  }
              }, 100);
         }
+        // Removed explicit .focus() calls to prevent automatic keyboard trigger
     }
   }, [formStep, reserveStage]);
 
-  // Wheel Scroll Handler with Infinite Wrap Logic
+  // Wheel Scroll Handler with Infinite Wrap Logic (Optimized for 5 sets)
   const handleWheelScroll = (e: React.UIEvent<HTMLDivElement>) => {
       const itemHeight = 50;
       const totalCount = MEMBERS.length;
       const setHeight = totalCount * itemHeight;
       let scrollTop = e.currentTarget.scrollTop;
       
-      // Infinite Scroll Wrapping
-      // If scrolled into Set 1 (top set), jump to Set 2
-      if (scrollTop < setHeight) {
-          scrollTop += setHeight;
-          e.currentTarget.scrollTo({ top: scrollTop, behavior: 'instant' });
+      // Infinite Scroll Wrapping logic for 5 sets.
+      // We aim to keep the user in Set 2 (the middle set).
+      // Set 0: [0, setHeight)
+      // Set 1: [setHeight, 2*setHeight)
+      // Set 2: [2*setHeight, 3*setHeight) <- Target
+      // Set 3: [3*setHeight, 4*setHeight)
+      // Set 4: [4*setHeight, 5*setHeight)
+
+      // If user scrolls up into Set 1 (or 0), jump forward to Set 2
+      if (scrollTop < setHeight * 1.5) {
+          e.currentTarget.scrollTo({ top: scrollTop + setHeight, behavior: 'instant' });
       } 
-      // If scrolled into Set 3 (bottom set), jump back to Set 2
-      else if (scrollTop >= setHeight * 2) {
-          scrollTop -= setHeight;
-          e.currentTarget.scrollTo({ top: scrollTop, behavior: 'instant' });
+      // If user scrolls down into Set 3 (or 4), jump backward to Set 2
+      else if (scrollTop > setHeight * 3.5) {
+          e.currentTarget.scrollTo({ top: scrollTop - setHeight, behavior: 'instant' });
       }
       
       const index = Math.round(scrollTop / itemHeight);
@@ -346,8 +339,8 @@ const Features: React.FC = () => {
     <div className="w-full py-24 px-6 md:px-12 lg:px-24 relative z-10 pointer-events-auto">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
         
-        {/* Card 1: Ticket Reservation / Lookup - Reduced min-height on mobile to prevent scroll jumps */}
-        <div id="reserve-card" className="order-1 md:order-2 group relative bg-[#FFFEFA]/90 backdrop-blur-md border border-stone-200 rounded-[40px] p-10 overflow-hidden hover:border-stone-300 transition-all duration-500 min-h-[500px] md:min-h-[640px] flex flex-col shadow-xl">
+        {/* Card 1: Ticket Reservation / Lookup - Height restored to prevent overlap */}
+        <div id="reserve-card" className="order-1 md:order-2 group relative bg-[#FFFEFA]/90 backdrop-blur-md border border-stone-200 rounded-[40px] p-10 overflow-hidden hover:border-stone-300 transition-all duration-500 min-h-[640px] flex flex-col shadow-xl">
           
           {/* Header Section */}
           <div className="relative z-10 mb-4 flex justify-between items-start min-h-[48px]">
@@ -532,7 +525,7 @@ const Features: React.FC = () => {
                                                 }
                                             }}
                                             className={`h-[50px] flex items-center justify-center snap-center transition-all duration-300 cursor-pointer ${
-                                                // Check modulo to highlight the correct member in all 3 duplicated sets
+                                                // Check modulo to highlight the correct member in all 5 duplicated sets
                                                 (i % MEMBERS.length) === wheelIndex 
                                                 ? 'font-black text-2xl text-stone-900 scale-100 opacity-100' 
                                                 : 'font-medium text-stone-400 text-lg scale-95 opacity-40'
@@ -879,8 +872,8 @@ const Features: React.FC = () => {
           </div>
         </div>
 
-        {/* Card 2: Combined Info & Location Hub - Reduced min-height on mobile */}
-        <div id="location-card" className="order-2 md:order-1 group relative bg-[#FFFEFA]/90 backdrop-blur-md border border-stone-200 rounded-[40px] p-10 overflow-hidden hover:border-stone-300 transition-all duration-500 min-h-[500px] md:min-h-[640px] flex flex-col shadow-xl">
+        {/* Card 2: Combined Info & Location Hub - Height restored to prevent overlap */}
+        <div id="location-card" className="order-2 md:order-1 group relative bg-[#FFFEFA]/90 backdrop-blur-md border border-stone-200 rounded-[40px] p-10 overflow-hidden hover:border-stone-300 transition-all duration-500 min-h-[640px] flex flex-col shadow-xl">
            
            {/* Stage 1: Info Details */}
            <div className={`absolute inset-0 top-0 p-10 flex flex-col transition-all duration-500 overflow-y-auto custom-scrollbar ${infoStage === 'info' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none -translate-x-10'}`}>
