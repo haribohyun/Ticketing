@@ -55,8 +55,8 @@ const UnicornBackground: React.FC<UnicornBackgroundProps> = ({
         className={`absolute bottom-0 w-full transition-transform duration-500 ease-out ${playerOpacity <= 0.05 ? 'translate-y-full' : 'translate-y-0'}`}
         style={{ opacity: playerOpacity > 0.05 ? 1 : 0, pointerEvents: playerOpacity <= 0.05 ? 'none' : 'auto' }}
       >
-        {/* Card Container - Warm White Background */}
-        <div className="w-[calc(100%-3rem)] md:w-[calc(100%-6rem)] max-w-2xl mx-auto bg-[#FFFEFA] border-t border-x border-stone-200 rounded-t-[36px] px-8 pt-8 pb-10 shadow-2xl relative overflow-hidden">
+        {/* Card Container - Warm White Background (Border Removed) */}
+        <div className="w-[calc(100%-3rem)] md:w-[calc(100%-6rem)] max-w-2xl mx-auto bg-[#FFFEFA] rounded-t-[36px] px-8 pt-8 pb-10 shadow-2xl relative overflow-hidden">
             
             {/* Inner Top Highlight - Warm hint */}
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-stone-900/5 to-transparent opacity-70" />

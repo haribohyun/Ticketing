@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Guitar, Users, Music, Play, ChevronRight, User, Phone, Ticket, Copy, Check, Sparkles, ChevronDown, ArrowLeft, ScanBarcode, Loader2, DollarSign, X, QrCode, AlertCircle, Search, Mic, Disc, Drum } from 'lucide-react';
 
 const Features: React.FC = () => {
-  // Reservation Stages: 'intro' | 'form' | 'countSelection' | 'confirm' | 'success' | 'finalGuide' | 'lookup' | 'checkLoading' | 'result' | 'duplicateError'
-  const [reserveStage, setReserveStage] = useState<'intro' | 'form' | 'countSelection' | 'confirm' | 'success' | 'finalGuide' | 'lookup' | 'checkLoading' | 'result' | 'duplicateError'>('intro');
+  // Reservation Stages: 'intro' | 'form' | 'countSelection' | 'guestInfo' | 'confirm' | 'success' | 'finalGuide' | 'lookup' | 'checkLoading' | 'result' | 'duplicateError'
+  const [reserveStage, setReserveStage] = useState<'intro' | 'form' | 'countSelection' | 'guestInfo' | 'confirm' | 'success' | 'finalGuide' | 'lookup' | 'checkLoading' | 'result' | 'duplicateError'>('intro');
   
   // Info/Location Card Stage: 'info' | 'map' | 'parking'
   const [infoStage, setInfoStage] = useState<'info' | 'map' | 'parking'>('info');
@@ -14,10 +14,11 @@ const Features: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   
-  // New states for copy enforcement
+  // New states for copy enforcement & constraints
   const [hasCopied, setHasCopied] = useState(false);
   const [showCopyWarning, setShowCopyWarning] = useState(false);
-  
+  const [showMaxCountWarning, setShowMaxCountWarning] = useState(false);
+
   // Playlist Animation State
   const [isListExpanded, setIsListExpanded] = useState(false);
 
@@ -38,6 +39,9 @@ const Features: React.FC = () => {
     referral: '',
     count: 1
   });
+  
+  // Guest Names State
+  const [guestNames, setGuestNames] = useState<string[]>([]);
 
   // Lookup Form Data
   const [lookupData, setLookupData] = useState({
@@ -53,7 +57,7 @@ const Features: React.FC = () => {
   const MEMBERS = [
     '강정구', '강정은', '고예은', '공지윤', '김선우', '류보현', '박이다', 
     '안성준', '안소희', '윤태훈', '이서린', '이정대', '이주영', '이혁준', 
-    '최영훈', '한지성', '지인 없음/기타'
+    '최영훈', '한지성'
   ];
   
   // Create looped members for infinite scroll effect (5 sets to minimize jump glitches and provide smoother scroll)
@@ -62,11 +66,17 @@ const Features: React.FC = () => {
   // Validation Logic
   const isNameValid = /^[가-힣]+$/.test(formData.name);
   const isLookupNameValid = /^[가-힣]+$/.test(lookupData.name);
-  const isPhoneValid = formData.phone.length === 4;
+  
+  // Phone Validation: Check for full mobile number format (010-XXXX-XXXX)
+  const isPhoneValid = /^010-\d{4}-\d{4}$/.test(formData.phone);
+  
   const isFormValid = isNameValid && isPhoneValid && formData.referral !== "";
+  
+  // Guest Info Validation
+  const isGuestInfoValid = guestNames.every(name => /^[가-힣]+$/.test(name) && name.length > 0);
 
-  // Script URL
-  const scriptUrl = "https://script.google.com/macros/s/AKfycbxWhpWls-jnRayrb5XTF300WWHVhI2MfLhB19Vgm6xKNlanGQt6RDRiqNvpbvCemyBj4Q/exec";
+  // Script URL - Updated
+  const scriptUrl = "https://script.google.com/macros/s/AKfycbylcNsoYiqrXncqdwL_W0p8XekrE-d-yve6GVu-EooiUsJ5Duocx6rC0UK95UA69m__Mw/exec";
 
   useEffect(() => {
     // Playlist animation loop: Expand for 4s, Collapse for 2s (Total 6s cycle)
@@ -91,10 +101,9 @@ const Features: React.FC = () => {
 
         if (formStep === 0) {
             // Restore Name Focus with preventScroll: true
-            // This prevents the browser from aggressively scrolling again and causing "bouncing"
             setTimeout(() => {
                 nameInputRef.current?.focus({ preventScroll: true });
-            }, 600); // 600ms delay to ensure transition completes
+            }, 600); 
         } else if (formStep === 1) {
             // Restore Phone Focus with preventScroll: true
             setTimeout(() => {
@@ -184,23 +193,26 @@ const Features: React.FC = () => {
                 // Find matching user (Robustness: check again client side just in case)
                 const user = list.find((item: any) => {
                     const itemName = item.name || item['성함'] || item['입금자성함'];
-                    // Update: Support 'phoneSuffix' and '뒷번호' keys as well
-                    const itemPhone = item.phoneSuffix || item.phone || item['연락처'] || item['전화번호'] || item['뒷번호'];
+                    // Update: Support 'phoneSuffix' and '뒷번호' keys as well. 
+                    // Also handle full phone numbers if stored in DB (match last 4 digits)
+                    const itemPhone = String(item.phoneSuffix || item.phone || item['연락처'] || item['전화번호'] || item['뒷번호'] || "");
+                    const cleanItemPhone = itemPhone.replace(/[^0-9]/g, '');
+                    const cleanLookupPhone = String(lookupData.phone).trim();
                     
-                    // Normalize comparison
-                    return itemName === lookupData.name && String(itemPhone).trim() === String(lookupData.phone).trim();
+                    // Match logic: Name must match AND Phone must end with the lookup phone (last 4 digits)
+                    return itemName === lookupData.name && cleanItemPhone.endsWith(cleanLookupPhone);
                 });
 
                 if (user) {
-                    // Status Check: 'ㅇ'
-                    const status = user.status || user.confirm || user.check || user['확인상태'] || user['상태'];
+                    // Check ticketStatus directly
+                    // Condition: ticketStatus must be '0' or 0
+                    const ticketStatus = user.ticketStatus ?? user['ticketStatus'];
+                    const isTicketReady = String(ticketStatus) === '0';
+                    
                     // Quantity Check: E column data (mapped to keys like count, amount, or qty)
                     const count = user.count || user.amount || user['수량'] || user.qty || 1;
-
-                    // Condition: Status must be exactly 'ㅇ'
-                    const isApproved = status === 'ㅇ';
                     
-                    if (isApproved) {
+                    if (isTicketReady) {
                         setLookupResult({
                             status: 'success',
                             count: parseInt(String(count), 10) || 1,
@@ -208,7 +220,7 @@ const Features: React.FC = () => {
                             phone: lookupData.phone
                         });
                     } else {
-                        // Pending approval
+                        // Pending approval (or any other status)
                         setLookupResult({ status: 'pending' });
                     }
                 } else {
@@ -226,6 +238,13 @@ const Features: React.FC = () => {
         fetchTicketStatus();
     }
   }, [reserveStage, lookupData.name, lookupData.phone]);
+
+  // Phone Formatter for Suffix
+  const formatPhoneSuffix = (value: string) => {
+    const numbers = value.replace(/[^\d]/g, '');
+    if (numbers.length <= 4) return numbers;
+    return `${numbers.slice(0, 4)}-${numbers.slice(4, 8)}`;
+  };
 
   const handleInputChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -274,21 +293,48 @@ const Features: React.FC = () => {
     setReserveStage('countSelection');
   };
 
-  const handleCheckBeforeConfirm = () => {
+  const handleCountNext = () => {
+    if (formData.count > 1) {
+        // Prepare guest names array
+        setGuestNames(prev => {
+            const needed = formData.count - 1;
+            const next = [...prev];
+            if (next.length > needed) return next.slice(0, needed);
+            while (next.length < needed) next.push('');
+            return next;
+        });
+        setReserveStage('guestInfo');
+    } else {
+        setReserveStage('confirm');
+    }
+  };
+
+  const handleGuestNameChange = (index: number, value: string) => {
+    const newNames = [...guestNames];
+    newNames[index] = value;
+    setGuestNames(newNames);
+  };
+
+  const handleGuestInfoSubmit = () => {
     setReserveStage('confirm');
   };
 
   const handleFinalSubmit = () => {
     setIsSubmitting(true);
     
-    // Payload separated by name and phoneSuffix (Updated Key)
+    // Construct Note (isModified) - Only for edit status now, backend handles guests via 'friends'
+    const note = isEditing ? "수정" : "";
+
+    // Payload now sends full phone number in 'phone' field and friends list
     const payload = {
       name: formData.name, 
-      phoneSuffix: formData.phone, // KEY CHANGED: phone -> phoneSuffix
+      phone: formData.phone, // Changed key to 'phone' to store full number
+      phoneSuffix: formData.phone.slice(-4), // Keep this for backup if needed
       category: formData.referral, 
       count: formData.count, 
       amount: formData.count * TICKET_PRICE, 
-      isModified: isEditing ? "수정" : "" 
+      isModified: note,
+      friends: guestNames // Add friends array for backend to process into G column
     };
 
     fetch(scriptUrl, { 
@@ -315,8 +361,8 @@ const Features: React.FC = () => {
   };
 
   const handleLookup = () => {
-    if (!lookupData.name || lookupData.phone.length !== 4) {
-      alert("정확한 성함과 뒷번호 4자리를 입력해주세요.");
+    if (!lookupData.name || lookupData.phone.length !== 8) {
+      alert("정확한 성함과 연락처 8자리를 입력해주세요.");
       return;
     }
     // Go to loading screen first
@@ -325,12 +371,17 @@ const Features: React.FC = () => {
 
   // Back button handler
   const handleBack = () => {
-      if (reserveStage === 'countSelection') {
+      if (reserveStage === 'guestInfo') {
+          setReserveStage('countSelection');
+      } else if (reserveStage === 'countSelection') {
           setReserveStage('form');
       } else if (reserveStage === 'form') {
           // If in wheel stage (step 2), go back to step 1
           if (formStep === 2) {
               setFormStep(1);
+          } else if (formStep === 1) {
+              // If in phone stage (step 1), go back to name (step 0)
+              setFormStep(0);
           } else {
               setFormData({
                   name: '',
@@ -346,20 +397,30 @@ const Features: React.FC = () => {
       }
   };
 
+  // Mask Phone Number Helper
+  const maskPhoneNumber = (phone: string) => {
+    const parts = phone.split('-');
+    if (parts.length === 3) {
+      return `${parts[0]}-${parts[1]}-****`;
+    }
+    return phone;
+  };
+
   return (
     <div className="w-full py-24 px-6 md:px-12 lg:px-24 relative z-10 pointer-events-auto">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
         
         {/* Card 1: Ticket Reservation / Lookup - Height restored to prevent overlap */}
-        <div id="reserve-card" className="order-1 md:order-2 group relative bg-[#FFFEFA]/90 backdrop-blur-md border border-stone-200 rounded-[40px] p-10 overflow-hidden hover:border-stone-300 transition-all duration-500 min-h-[640px] flex flex-col shadow-xl">
+        <div id="reserve-card" className="order-1 md:order-2 group relative bg-[#FFFEFA]/90 backdrop-blur-md rounded-[40px] p-10 overflow-hidden transition-all duration-500 min-h-[640px] flex flex-col shadow-xl">
           
           {/* Header Section */}
           <div className="relative z-10 mb-4 flex justify-between items-start min-h-[48px]">
             <div className="flex-1 pr-4">
                 <h3 className="text-2xl font-bold text-stone-900 mb-1">
                     {reserveStage === 'intro' ? '티켓 예매' : 
-                     reserveStage === 'form' ? (formStep === 2 ? '지인 선택' : '정보를 알려주세요') :
+                     reserveStage === 'form' ? (formStep === 2 ? '지인 선택' : '반가워요👋') :
                      reserveStage === 'countSelection' ? '몇 장을 예매할까요?' :
+                     reserveStage === 'guestInfo' ? '일행을 알려주세요' :
                      reserveStage === 'confirm' ? '입력한 정보가 맞나요?' :
                      reserveStage === 'success' ? '거의 다 됐어요!' :
                      reserveStage === 'finalGuide' ? '입금을 완료하셨나요?' :
@@ -369,8 +430,9 @@ const Features: React.FC = () => {
                 </h3>
                 <p className={`text-sm font-medium transition-colors duration-300 text-[#1A1A1A]/60`}>
                     {reserveStage === 'intro' ? '2026.02.14 SAT | 적옥춘 VOL.2' :
-                     reserveStage === 'form' ? (formStep === 2 ? '멤버를 선택해주세요.' : '입금 확인을 위해 꼭 필요한 정보예요.') :
-                     reserveStage === 'countSelection' ? '예매하실 티켓 수량을 선택해주세요.' :
+                     reserveStage === 'form' ? (formStep === 2 ? '멤버를 선택해주세요.' : '입금 확인을 위해 정보를 알려주세요.') :
+                     reserveStage === 'countSelection' ? '최대 5매까지 가능해요' :
+                     reserveStage === 'guestInfo' ? '공연 당일 확인을 위해 필요해요' :
                      reserveStage === 'confirm' ? '마지막으로 한 번 더 확인해 주세요.' :
                      reserveStage === 'success' ? '아래 계좌로 입금하면 예매가 끝나요.' :
                      reserveStage === 'finalGuide' ? '반드시 아래 내용을 확인해주세요.' :
@@ -383,7 +445,7 @@ const Features: React.FC = () => {
                 </p>
             </div>
             
-            {(reserveStage === 'form' || reserveStage === 'countSelection' || reserveStage === 'lookup' || reserveStage === 'result') && (
+            {(reserveStage === 'form' || reserveStage === 'countSelection' || reserveStage === 'guestInfo' || reserveStage === 'lookup' || reserveStage === 'result') && (
                 <button 
                   onClick={handleBack}
                   className="w-10 h-10 rounded-full bg-black/5 flex items-center justify-center hover:bg-black/10 transition-colors shrink-0"
@@ -437,69 +499,75 @@ const Features: React.FC = () => {
                     className="flex w-[200%] h-full transition-transform duration-500 ease-in-out"
                     style={{ transform: `translateX(${formStep >= 2 ? '-50%' : '0%'})` }}
                 >
-                    {/* Slide 1: Inputs */}
-                    <div className="w-1/2 px-1 flex flex-col h-full overflow-y-auto custom-scrollbar">
+                    {/* Slide 1: Inputs - Added shrink-0 to prevent flex shrinking issues */}
+                    <div className="w-1/2 px-1 flex flex-col h-full overflow-y-auto custom-scrollbar shrink-0">
                          <div className="flex flex-col gap-8 flex-1">
                             {/* 1. Name Input */}
-                            <div 
-                                onClick={() => formStep > 0 && setFormStep(0)}
-                                className={`transition-all duration-500 ${formStep > 0 ? 'opacity-40 grayscale cursor-pointer' : 'opacity-100'}`}
-                            >
-                                <label className="text-sm font-bold text-stone-900 flex items-center gap-2 mb-2">
-                                    입금자 성함
-                                </label>
-                                <input 
-                                    ref={nameInputRef}
-                                    type="text" 
-                                    placeholder="이름을 입력해주세요" 
-                                    value={formData.name} 
-                                    onChange={(e) => handleInputChange('name', e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter' && isNameValid) handleNameSubmit();
-                                    }}
-                                    enterKeyHint="next"
-                                    readOnly={formStep > 0}
-                                    className={`w-full bg-transparent border-b-2 ${formData.name && !isNameValid ? 'border-red-400' : (formStep > 0 ? 'border-stone-200' : 'border-stone-900')} py-4 text-2xl font-bold text-stone-900 focus:outline-none focus:border-stone-900 transition-all placeholder-stone-300 rounded-none`} 
-                                />
-                                {formData.name && !isNameValid && formStep === 0 && (
-                                    <p className="text-xs text-red-500 font-medium pl-1 mt-2">한글 성함만 입력 가능합니다</p>
-                                )}
-                            </div>
-
-                            {/* 2. Phone Input */}
-                            {formStep >= 1 && (
+                            {formStep === 0 && (
                                 <div 
-                                    onClick={() => formStep > 1 && setFormStep(1)}
-                                    className={`transition-all duration-500 animate-fade-in-up ${formStep > 1 ? 'opacity-40 grayscale cursor-pointer' : 'opacity-100'}`}
+                                    className="animate-fade-in-up"
                                 >
                                     <label className="text-sm font-bold text-stone-900 flex items-center gap-2 mb-2">
-                                        연락처 뒷번호 4자리
+                                        입금자 성함 (실명)
                                     </label>
                                     <input 
-                                        ref={phoneInputRef}
-                                        type="tel" 
-                                        maxLength={4} 
-                                        placeholder="1234" 
-                                        value={formData.phone} 
-                                        onChange={(e) => handleInputChange('phone', e.target.value.replace(/[^0-9]/g, ''))} 
+                                        ref={nameInputRef}
+                                        type="text" 
+                                        placeholder="예: 홍길동" 
+                                        value={formData.name} 
+                                        onChange={(e) => handleInputChange('name', e.target.value)}
                                         onKeyDown={(e) => {
-                                            if (e.key === 'Enter' && isPhoneValid) handlePhoneSubmit();
+                                            if (e.key === 'Enter' && isNameValid) handleNameSubmit();
                                         }}
                                         enterKeyHint="next"
-                                        readOnly={formStep > 1}
-                                        className="w-full bg-transparent border-b-2 border-stone-900 py-4 text-3xl font-bold text-stone-900 tracking-[0.5em] focus:outline-none focus:border-stone-900 placeholder-stone-300 rounded-none" 
+                                        className={`w-full bg-transparent border-b-2 ${formData.name && !isNameValid ? 'border-red-400' : (formStep > 0 ? 'border-stone-200' : 'border-stone-900')} py-4 text-2xl font-bold text-stone-900 focus:outline-none focus:border-stone-900 transition-all placeholder-stone-300 rounded-none`} 
                                     />
+                                    {formData.name && !isNameValid && (
+                                        <p className="text-xs text-red-500 font-medium pl-1 mt-2">한글 성함만 입력 가능합니다</p>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* 2. Phone Input (Updated for Fixed 010 and Continuous Bottom Border) */}
+                            {formStep === 1 && (
+                                <div 
+                                    className="animate-fade-in-up"
+                                >
+                                    <label className="text-sm font-bold text-stone-900 flex items-center gap-2 mb-2">
+                                        연락처
+                                    </label>
+                                    <div className="flex items-center gap-2 border-b-2 border-stone-900">
+                                        <span className="text-2xl md:text-3xl font-bold text-stone-900 tracking-wider py-4 pl-1">010</span>
+                                        <span className="text-2xl md:text-3xl font-bold text-stone-900 py-4">-</span>
+                                        <input 
+                                            ref={phoneInputRef}
+                                            type="tel" 
+                                            maxLength={9} 
+                                            placeholder="1234-5678" 
+                                            // Extract suffix (remove 010-)
+                                            value={formData.phone.startsWith('010-') ? formData.phone.slice(4) : ''} 
+                                            onChange={(e) => {
+                                                const formattedSuffix = formatPhoneSuffix(e.target.value);
+                                                handleInputChange('phone', `010-${formattedSuffix}`);
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' && isPhoneValid) handlePhoneSubmit();
+                                            }}
+                                            enterKeyHint="done"
+                                            className="flex-1 min-w-0 bg-transparent py-4 text-2xl md:text-3xl font-bold text-stone-900 tracking-wider focus:outline-none placeholder-stone-300 rounded-none pl-1" 
+                                        />
+                                    </div>
                                 </div>
                             )}
                          </div>
                          
-                         {/* Next Button for Slide 1 */}
-                         {formStep === 1 && (
+                         {/* Next Button for Slide 1 - Name & Phone Steps */}
+                         {formStep <= 1 && (
                             <div className="mt-8 w-full bg-[#FFFEFA]/95 pt-4">
                                 <button 
-                                    disabled={!(isNameValid && isPhoneValid) || isSubmitting} 
-                                    onClick={() => setFormStep(2)} 
-                                    className={`w-full py-4 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg ${(isNameValid && isPhoneValid) && !isSubmitting ? 'bg-stone-900 text-[#F7F5F0] hover:bg-stone-800 active:scale-[0.98]' : 'bg-stone-200 text-stone-400 cursor-not-allowed'}`}
+                                    disabled={(formStep === 0 ? !isNameValid : !isPhoneValid) || isSubmitting} 
+                                    onClick={() => formStep === 0 ? setFormStep(1) : setFormStep(2)} 
+                                    className={`w-full py-4 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg ${((formStep === 0 ? isNameValid : isPhoneValid) && !isSubmitting) ? 'bg-stone-900 text-[#F7F5F0] hover:bg-stone-800 active:scale-[0.98]' : 'bg-stone-200 text-stone-400 cursor-not-allowed'}`}
                                 >
                                 다음단계
                                 </button>
@@ -507,8 +575,8 @@ const Features: React.FC = () => {
                          )}
                     </div>
 
-                    {/* Slide 2: Wheel Picker (Infinite Loop) */}
-                    <div className="w-1/2 px-1 flex flex-col h-full relative">
+                    {/* Slide 2: Wheel Picker (Infinite Loop) - Added shrink-0 */}
+                    <div className="w-1/2 px-1 flex flex-col h-full relative shrink-0">
                         <div className="flex-1 flex flex-col items-center justify-center w-full">
                             <h4 className="text-xl font-bold text-stone-900 mb-8">누구의 지인인가요?</h4>
                             
@@ -572,12 +640,31 @@ const Features: React.FC = () => {
           {/* Count Selection Screen (Intermediate Stage) */}
           <div className={`absolute inset-0 top-32 px-10 pb-10 flex flex-col transition-all duration-500 ${reserveStage === 'countSelection' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none translate-x-10'}`}>
              <div className="flex-1 flex flex-col gap-5 flex-1 justify-center">
-                <div className="space-y-4">
-                    <label className="text-sm font-bold text-stone-500 flex items-center justify-center gap-2"><Ticket className="w-5 h-5" /> 예매 매수</label>
-                    <div className="flex items-center justify-center gap-10 py-4">
+                <div className="space-y-4 relative">
+                    
+                    {/* Max Count Warning Toast - Moved Above Label */}
+                    <div className={`absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap bg-stone-900 text-[#F7F5F0] text-xs font-bold px-3 py-1.5 rounded-full transition-all duration-300 z-20 ${showMaxCountWarning ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
+                        최대 5매까지 가능합니다
+                    </div>
+
+                    <label className="text-sm font-bold text-stone-500 flex items-center justify-center gap-2">예매 매수</label>
+                    <div className="flex items-center justify-center gap-10 py-4 relative">
                         <button onClick={() => handleInputChange('count', Math.max(1, formData.count - 1))} className="text-4xl font-light text-stone-800 hover:opacity-50 transition-opacity w-12 h-12 flex items-center justify-center">-</button>
                         <span className="font-black text-stone-900 text-5xl">{formData.count}매</span>
-                        <button onClick={() => handleInputChange('count', Math.min(10, formData.count + 1))} className="text-4xl font-light text-stone-800 hover:opacity-50 transition-opacity w-12 h-12 flex items-center justify-center">+</button>
+                        <button 
+                            onClick={() => {
+                                if (formData.count < 5) {
+                                    handleInputChange('count', formData.count + 1);
+                                    setShowMaxCountWarning(false);
+                                } else {
+                                    setShowMaxCountWarning(true);
+                                    setTimeout(() => setShowMaxCountWarning(false), 2000);
+                                }
+                            }} 
+                            className="text-4xl font-light text-stone-800 hover:opacity-50 transition-opacity w-12 h-12 flex items-center justify-center"
+                        >
+                            +
+                        </button>
                     </div>
                     <div className="text-center">
                          <p className="text-lg font-bold text-stone-500 mt-4">
@@ -588,14 +675,43 @@ const Features: React.FC = () => {
              </div>
              <div className="mt-8 w-full">
                 <button 
-                    onClick={handleCheckBeforeConfirm} 
+                    onClick={handleCountNext} 
                     className={`w-full py-4 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg bg-stone-900 text-[#F7F5F0] hover:bg-stone-800 active:scale-[0.98]`}
                 >
                    {isSubmitting ? (
                         <Loader2 className="w-5 h-5 animate-spin" />
                     ) : (
-                        <>정보 확인하기 <ChevronRight className="w-4 h-4" /></>
+                        formData.count > 1 ? <>다음단계</> : <>정보 확인하기 <ChevronRight className="w-4 h-4" /></>
                     )}
+                </button>
+             </div>
+          </div>
+
+          {/* Guest Info Input Stage */}
+          <div className={`absolute inset-0 top-32 px-10 pb-10 flex flex-col transition-all duration-500 ${reserveStage === 'guestInfo' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none translate-x-10'}`}>
+             <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+                <div className="flex flex-col gap-6 py-2">
+                    {guestNames.map((name, index) => (
+                        <div key={index} className="space-y-2 animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
+                            <label className="text-sm font-bold text-stone-900">지인 {index + 1}</label>
+                            <input 
+                                type="text" 
+                                placeholder="성함 (실명)"
+                                value={name}
+                                onChange={(e) => handleGuestNameChange(index, e.target.value)}
+                                className={`w-full bg-transparent border-b-2 ${name && !/^[가-힣]+$/.test(name) ? 'border-red-400' : 'border-stone-200'} py-3 text-xl font-medium text-stone-900 focus:outline-none focus:border-stone-900 transition-all placeholder-stone-300 rounded-none`}
+                            />
+                        </div>
+                    ))}
+                </div>
+             </div>
+             <div className="mt-8 w-full pt-4">
+                <button 
+                    disabled={!isGuestInfoValid} 
+                    onClick={handleGuestInfoSubmit} 
+                    className={`w-full py-4 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg ${isGuestInfoValid ? 'bg-stone-900 text-[#F7F5F0] hover:bg-stone-800 active:scale-[0.98]' : 'bg-stone-200 text-stone-400 cursor-not-allowed'}`}
+                >
+                    정보 확인하기 <ChevronRight className="w-4 h-4" />
                 </button>
              </div>
           </div>
@@ -604,16 +720,23 @@ const Features: React.FC = () => {
           <div className={`absolute inset-0 top-32 px-10 pb-10 flex flex-col transition-all duration-500 ${reserveStage === 'confirm' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
              <div className="flex-1 flex flex-col justify-center overflow-y-auto custom-scrollbar">
                 <div className="text-center space-y-2 mb-8">
-                    <h4 className="text-xl font-bold text-stone-900">틀린 곳이 있나요?</h4>
                     <p className="text-sm text-red-500 font-medium leading-relaxed">예매 확정 후에는 정보를 바꾸기 어려워요.</p>
                 </div>
-                <div className="bg-stone-50 backdrop-blur-md border border-stone-200 rounded-2xl p-6 space-y-4">
+                <div className="bg-stone-50 backdrop-blur-md rounded-2xl p-6 space-y-4">
                     <div className="flex justify-between border-b border-stone-200 pb-2">
-                        <span className="text-xs text-stone-500">성함 / 뒷번호</span>
-                        <span className="text-sm font-bold text-stone-900">{formData.name} / {formData.phone}</span>
+                        <span className="text-xs text-stone-500">성함</span>
+                        <span className="text-sm font-bold text-stone-900">
+                            {formData.count > 1 
+                                ? `${formData.name} 외 ${formData.count - 1}명` 
+                                : formData.name}
+                        </span>
                     </div>
                     <div className="flex justify-between border-b border-stone-200 pb-2">
-                        <span className="text-xs text-stone-500">지인 (카테고리)</span>
+                        <span className="text-xs text-stone-500">연락처</span>
+                        <span className="text-sm font-bold text-stone-900">{formData.phone}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-stone-200 pb-2">
+                        <span className="text-xs text-stone-500">지인</span>
                         <span className="text-sm font-bold text-stone-900">{formData.referral}</span>
                     </div>
                     <div className="flex justify-between border-b border-stone-200 pb-2">
@@ -657,16 +780,16 @@ const Features: React.FC = () => {
                 </div>
                 <div className="w-full border-t border-stone-200 my-2"></div>
                 <div className="flex flex-col items-center text-center py-5">
-                    <p className="text-sm font-bold text-stone-900 mb-2">보내는 분 이름을</p>
-                    <p className="text-xl font-bold text-red-500 mb-2">'{formData.name}{formData.phone}'</p>
-                    <p className="text-sm font-bold text-stone-900 mb-2">로 바꿔주세요.</p>
-                    <p className="text-[11px] text-stone-400 font-medium">* 위 문구와 다를 시 입금 확인이 지연될 수 있습니다.</p>
+                    <p className="text-sm font-bold text-stone-900 mb-2">입금자명</p>
+                    <p className="text-xl font-bold text-red-500 mb-2">'{formData.name}'</p>
+                    <p className="text-sm font-bold text-stone-900 mb-2">(으)로 입금해주세요.</p>
+                    <p className="text-[11px] text-stone-400 font-medium">* 이름이 다를 시 입금 확인이 지연될 수 있습니다.</p>
                 </div>
                 <div className="w-full border-t border-stone-200 my-2"></div>
                 <div className="flex items-center justify-between py-4 px-2">
                     <div className="space-y-1">
                         <span className="bg-[#FAE100] text-[#3B1E1E] text-[10px] font-bold px-1.5 py-0.5 rounded inline-block">국민은행</span>
-                        <p className="text-xl font-bold font-mono text-stone-900 tracking-tighter mt-1">21490204079748</p>
+                        <p className="text-xl font-bold text-stone-900 tracking-tighter mt-1">21490204079748</p>
                         <p className="text-xs text-stone-500 font-medium">예금주: 안성준</p>
                     </div>
                     <button 
@@ -781,8 +904,8 @@ const Features: React.FC = () => {
                         )}
                     </div>
                     <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-stone-500">연락처 뒷번호 4자리</label>
-                        <input type="tel" maxLength={4} placeholder="1234" value={lookupData.phone} onChange={(e) => setLookupData(prev => ({...prev, phone: e.target.value.replace(/[^0-9]/g, '')}))} className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-4 text-sm text-stone-900 tracking-widest focus:outline-none placeholder-stone-400" />
+                        <label className="text-xs font-semibold text-stone-500">연락처 8자리 (010 제외)</label>
+                        <input type="tel" maxLength={8} placeholder="12345678" value={lookupData.phone} onChange={(e) => setLookupData(prev => ({...prev, phone: e.target.value.replace(/[^0-9]/g, '')}))} className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-4 text-sm text-stone-900 tracking-widest focus:outline-none placeholder-stone-400" />
                     </div>
                 </div>
                 <div className="bg-stone-50 rounded-xl p-4 flex gap-3">
@@ -817,34 +940,52 @@ const Features: React.FC = () => {
 
           {/* Result Stage */}
           <div className={`absolute inset-0 top-32 px-10 pb-10 flex flex-col transition-all duration-500 ${reserveStage === 'result' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
-             <div className="flex-1 flex flex-col items-center justify-center gap-2 overflow-y-auto custom-scrollbar">
+             <div className="flex-1 flex flex-col items-center justify-center gap-2 overflow-hidden">
                 {lookupResult?.status === 'success' ? (
-                    <>
-                        <div className="w-full flex justify-center mb-1 shrink-0">
+                    <div className="w-full h-full flex flex-col items-center justify-between py-2">
+                        
+                        {/* Header */}
+                        <div className="space-y-1 text-center shrink-0">
+                            <p className="text-[10px] font-bold tracking-[0.3em] text-stone-400 uppercase">Mobile Ticket</p>
+                            <h3 className="text-2xl font-black text-stone-900">적옥춘 VOL.2</h3>
+                        </div>
+
+                        {/* Image Area - Flexible */}
+                        <div className="flex-1 w-full flex items-center justify-center min-h-0 py-4">
                             <img 
                                 src="https://i.postimg.cc/bNxns0z7/Gemini-Generated-Image-mkkkzcmkkkzcmkkk-removebg-preview.png"
-                                alt="Ticket Visual"
-                                className="w-60 h-60 object-contain drop-shadow-xl"
+                                alt="Ticket"
+                                className="w-auto h-full max-h-[350px] object-contain drop-shadow-2xl"
                             />
                         </div>
-                        
-                        <div className="flex flex-col items-center gap-1 shrink-0 mb-2">
-                             <h4 className="text-sm font-bold tracking-widest text-[#1A1A1A]/60 uppercase">
-                                2026.02.14 SAT | 적옥춘 VOL.2
-                            </h4>
-                            <h4 className="text-sm font-bold tracking-widest text-[#1A1A1A]/60 uppercase flex gap-3">
-                                <span>{lookupResult.name}</span>
-                                <span>{lookupResult.phone}</span>
-                                <span>{lookupResult.count}매</span>
-                            </h4>
+
+                        {/* Bottom Info Area */}
+                        <div className="w-full max-w-[280px] space-y-5 shrink-0">
+                            {/* Status Text - Removed Badge */}
+                             <div className="text-center">
+                                <p className="text-stone-500 text-sm font-bold">직원에게 이 화면을 보여주세요</p>
+                            </div>
+
+                            {/* Divider - Simplified */}
+                            <div className="w-full border-t-2 border-dashed border-stone-200"></div>
+
+                            {/* Details */}
+                            <div className="space-y-2">
+                                <div className="flex justify-between items-center text-sm">
+                                    <span className="text-stone-400 font-bold">예매자</span>
+                                    <span className="text-stone-900 font-black text-lg">{lookupResult.name}</span>
+                                </div>
+                                <div className="flex justify-between items-center text-sm">
+                                    <span className="text-stone-400 font-bold">연락처</span>
+                                    <span className="text-stone-900 font-black text-lg">{lookupResult.phone}</span>
+                                </div>
+                                <div className="flex justify-between items-center text-sm">
+                                    <span className="text-stone-400 font-bold">수량</span>
+                                    <span className="text-stone-900 font-black text-lg">{lookupResult.count}매</span>
+                                </div>
+                            </div>
                         </div>
-                        
-                        <div className="text-center shrink-0">
-                            <p className="text-xs text-stone-400 font-medium bg-stone-100 px-4 py-2 rounded-full">
-                                본 페이지를 캡쳐하여 당일 현장 관계자에게 보여주세요
-                            </p>
-                        </div>
-                    </>
+                    </div>
                 ) : lookupResult?.status === 'notFound' ? (
                     <div className="flex flex-col items-center gap-6 py-10 text-center">
                         <div className="w-48 h-48 flex items-center justify-center">
@@ -884,7 +1025,7 @@ const Features: React.FC = () => {
         </div>
 
         {/* Card 2: Combined Info & Location Hub - Height restored to prevent overlap */}
-        <div id="location-card" className="order-2 md:order-1 group relative bg-[#FFFEFA]/90 backdrop-blur-md border border-stone-200 rounded-[40px] p-10 overflow-hidden hover:border-stone-300 transition-all duration-500 min-h-[640px] flex flex-col shadow-xl">
+        <div id="location-card" className="order-2 md:order-1 group relative bg-[#FFFEFA]/90 backdrop-blur-md rounded-[40px] p-10 overflow-hidden transition-all duration-500 min-h-[640px] flex flex-col shadow-xl">
            
            {/* Stage 1: Info Details */}
            <div className={`absolute inset-0 top-0 p-10 flex flex-col transition-all duration-500 overflow-y-auto custom-scrollbar ${infoStage === 'info' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none -translate-x-10'}`}>
@@ -961,7 +1102,7 @@ const Features: React.FC = () => {
                   {`도로명 주소 : 서울특별시 서초구 주흥길 12 B1\n지번 주소 : 서울특별시 서초구 반포동 741 B1\n강남 교보타워 사거리 인근,\n9호선 신논현역 1번출구 도보 350m`}
                 </p>
               </div>
-              <div className="flex-1 w-full mt-6 mb-6 rounded-3xl overflow-hidden relative border border-stone-200 bg-stone-50 shadow-inner min-h-[200px]">
+              <div className="flex-1 w-full mt-6 mb-6 rounded-3xl overflow-hidden relative bg-stone-50 shadow-inner min-h-[200px]">
                  <iframe width="100%" height="100%" frameBorder="0" title="Location Map" scrolling="no" src="https://maps.google.com/maps?q=서울특별시+서초구+주흥길+12&hl=ko&z=16&output=embed" className="w-full h-full opacity-70 transition-all duration-500" />
               </div>
               <div className="w-full shrink-0">
@@ -988,7 +1129,7 @@ const Features: React.FC = () => {
 
               <div className="flex-1 overflow-y-auto custom-scrollbar space-y-4">
                    {/* Parking Item 1 */}
-                   <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5">
+                   <div className="bg-stone-50 rounded-2xl p-5">
                        <h4 className="font-bold text-stone-900 text-lg mb-1">1. 언구비 공영 주차장</h4>
                        <p className="text-xs text-red-500 font-bold mb-3">공연장과 20M 거리</p>
                        <div className="space-y-1 text-sm text-stone-700">
@@ -1002,7 +1143,7 @@ const Features: React.FC = () => {
                    </div>
 
                    {/* Parking Item 2 */}
-                   <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5">
+                   <div className="bg-stone-50 rounded-2xl p-5">
                        <h4 className="font-bold text-stone-900 text-lg mb-1">2. 방음언덕형 공영 주차장</h4>
                        <p className="text-xs text-red-500 font-bold mb-3">공연장과 150M 거리</p>
                        <div className="space-y-1 text-sm text-stone-700">
@@ -1025,7 +1166,7 @@ const Features: React.FC = () => {
         </div>
 
         {/* Members Card - UPDATED ANIMATION */}
-        <div id="members-card" className="order-4 md:order-4 group relative bg-[#FFFEFA]/90 backdrop-blur-md border border-stone-200 rounded-[40px] p-10 overflow-hidden hover:border-stone-300 transition-all duration-500 min-h-[500px] flex flex-col shadow-xl">
+        <div id="members-card" className="order-4 md:order-4 group relative bg-[#FFFEFA]/90 backdrop-blur-md rounded-[40px] p-10 overflow-hidden transition-all duration-500 min-h-[500px] flex flex-col shadow-xl">
           <div className="relative z-10 mb-8">
             {/* CHANGED: text-xl -> text-2xl */}
             <h3 className="text-2xl font-bold text-stone-900 mb-6">밴드 구성원</h3>
@@ -1055,7 +1196,7 @@ const Features: React.FC = () => {
         </div>
 
         {/* Playlist Card - UPDATED COLOR & ANIMATION */}
-        <div id="playlist-card" className="order-5 md:order-5 group relative bg-[#FFFEFA]/90 backdrop-blur-md border border-stone-200 rounded-[40px] p-10 overflow-hidden hover:border-stone-300 transition-all duration-500 min-h-[500px] flex flex-col shadow-xl">
+        <div id="playlist-card" className="order-5 md:order-5 group relative bg-[#FFFEFA]/90 backdrop-blur-md rounded-[40px] p-10 overflow-hidden transition-all duration-500 min-h-[500px] flex flex-col shadow-xl">
           <div className="relative z-10 w-full mb-10">
             {/* CHANGED: text-xl -> text-2xl */}
             <h3 className="text-2xl font-bold text-stone-900 mb-8">플레이 리스트</h3>
@@ -1067,7 +1208,6 @@ const Features: React.FC = () => {
               </div>
               <div>
                 <span className="text-stone-900 font-black text-lg block mb-2">SET.2</span>
-                <p>Close to you</p>
                 <p>Boulevard of broken dreams</p>
                 <p>Valerie</p>
                 <p>Don't look back in anger</p>
