@@ -52,7 +52,7 @@ const Features: React.FC = () => {
   // Lookup Result State - Updated to handle status: 'success' | 'pending' | 'notFound'
   const [lookupResult, setLookupResult] = useState<{ status: 'success' | 'pending' | 'notFound'; count?: number; name?: string; phone?: string } | null>(null);
 
-  const TICKET_PRICE = 10000;
+  const TICKET_PRICE = 5000;
   // Members List Sorted Alphabetically (Korean)
   const MEMBERS = [
     '강정구', '강정은', '고예은', '공지윤', '김선우', '류보현', '박이다', 
@@ -776,7 +776,7 @@ const Features: React.FC = () => {
              <div className="flex-1 flex flex-col justify-center overflow-y-auto custom-scrollbar">
                 <div className="flex flex-col items-center py-4">
                     <h2 className="text-2xl font-bold text-stone-900 mb-1">{(formData.count * TICKET_PRICE).toLocaleString()}원</h2>
-                    <p className="text-sm text-stone-500 font-medium">1매 10,000원 × {formData.count}매</p>
+                    <p className="text-sm text-stone-500 font-medium">1매 5,000원 × {formData.count}매</p>
                 </div>
                 <div className="w-full border-t border-stone-200 my-2"></div>
                 <div className="flex flex-col items-center text-center py-5">
@@ -830,7 +830,7 @@ const Features: React.FC = () => {
              <div className="flex-1 flex flex-col justify-center items-center text-center overflow-y-auto custom-scrollbar">
                 
                 {/* Image Replaces Bank Box */}
-                <div className="w-full flex justify-center mb-6">
+                <div className="w-full flex justify-center mb-8">
                     <img 
                         src="https://i.postimg.cc/fTJ0pX42/Gemini-Generated-Image-65evuh65evuh65ev-removebg-preview.png"
                         alt="Confirmation"
@@ -838,11 +838,19 @@ const Features: React.FC = () => {
                     />
                 </div>
 
-                <div className="space-y-6">
-                    <h3 className="text-xl font-bold text-stone-900">계좌 입금이 완료되었나요?</h3>
-                    <p className="text-sm text-stone-600 font-medium leading-relaxed">
-                        입금이 확인되면 모바일 티켓을 받을 수 있어요.
-                    </p>
+                <div className="flex flex-col gap-5 w-full max-w-[280px]">
+                    <div className="flex items-center gap-4 text-left">
+                        <div className="w-8 h-8 rounded-full bg-stone-100 border border-stone-200 text-stone-900 flex items-center justify-center text-sm font-black shrink-0 shadow-sm">1</div>
+                        <p className="text-base font-bold text-stone-900 break-keep">이미 예매하셨나요? 클릭</p>
+                    </div>
+                    <div className="flex items-center gap-4 text-left">
+                        <div className="w-8 h-8 rounded-full bg-stone-100 border border-stone-200 text-stone-900 flex items-center justify-center text-sm font-black shrink-0 shadow-sm">2</div>
+                        <p className="text-base font-bold text-stone-900 break-keep">관계자 이체 내역 승인</p>
+                    </div>
+                    <div className="flex items-center gap-4 text-left">
+                        <div className="w-8 h-8 rounded-full bg-stone-100 border border-stone-200 text-stone-900 flex items-center justify-center text-sm font-black shrink-0 shadow-sm">3</div>
+                        <p className="text-base font-bold text-stone-900 break-keep">모바일 티켓 발급</p>
+                    </div>
                 </div>
 
              </div>
@@ -967,7 +975,7 @@ const Features: React.FC = () => {
                             </div>
 
                             {/* Divider - Simplified */}
-                            <div className="w-full border-t-2 border-dashed border-stone-200"></div>
+                            <div className="w-full border-t-2 border-solid border-stone-200"></div>
 
                             {/* Details */}
                             <div className="space-y-2">
@@ -1097,10 +1105,23 @@ const Features: React.FC = () => {
                   </button>
               </div>
               
-              <div className="relative z-10 shrink-0">
-                <p className="text-sm text-stone-700 leading-relaxed w-full font-medium whitespace-pre-wrap">
-                  {`도로명 주소 : 서울특별시 서초구 주흥길 12 B1\n지번 주소 : 서울특별시 서초구 반포동 741 B1\n강남 교보타워 사거리 인근,\n9호선 신논현역 1번출구 도보 350m`}
-                </p>
+              <div className="relative z-10 shrink-0 flex flex-col gap-4">
+                <div>
+                    <p className="text-base font-bold text-stone-900 flex items-center gap-2">
+                        <span>📍</span> 서울 서초구 주흥길 12, B1
+                    </p>
+                    <p className="text-sm text-stone-500 font-medium pl-7 mt-0.5">
+                        (펄스 라이브홀)
+                    </p>
+                </div>
+                <div>
+                    <p className="text-base font-bold text-stone-900 flex items-center gap-2">
+                        <span>🚇</span> 9호선 신논현역 1번 출구 도보 350m
+                    </p>
+                    <p className="text-sm text-stone-500 font-medium pl-7 mt-0.5">
+                        (반포동 741, 교보타워 사거리 인근)
+                    </p>
+                </div>
               </div>
               <div className="flex-1 w-full mt-6 mb-6 rounded-3xl overflow-hidden relative bg-stone-50 shadow-inner min-h-[200px]">
                  <iframe width="100%" height="100%" frameBorder="0" title="Location Map" scrolling="no" src="https://maps.google.com/maps?q=서울특별시+서초구+주흥길+12&hl=ko&z=16&output=embed" className="w-full h-full opacity-70 transition-all duration-500" />
