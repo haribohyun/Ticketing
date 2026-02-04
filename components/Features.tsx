@@ -1245,8 +1245,8 @@ const Features: React.FC = () => {
                 <span className="text-stone-900 font-black text-lg block mb-2">SET.4</span>
                 <p>불꽃놀이</p>
                 <p>ㅈㅣㅂ</p>
-                <p>Drowning</p>
                 <p>항해</p>
+                <p>Drowning</p>
               </div>
             </div>
           </div>
